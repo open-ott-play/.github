@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import random
 import re
 import sys
 import time
@@ -26,6 +27,10 @@ SELF_CONTAINED = re.compile(r"""(?:href|src)\s*=\s*["']\s*(?:https?:)?//""", re.
 STYLE_IMPORT = re.compile(r"@import|url\(\s*['\"]?(?:https?:)?//", re.IGNORECASE)
 USER_AGENT = "open-ott-play-profile-check/1.0 (+https://github.com/open-ott-play/.github)"
 RETRY_STATUS = {403, 408, 425, 429, 500, 502, 503, 504}
+# Answers that say nothing about the link: overloaded or throttling hosts return these.
+TRANSIENT_STATUS = {429, 500, 502, 503, 504}
+RETRY_ATTEMPTS = 5
+MAX_BACKOFF = 30.0
 
 
 def markdown_targets(path: Path) -> list[tuple[str, int]]:
@@ -127,9 +132,20 @@ def local_path(document: Path, target: str) -> Path | None:
     return candidate
 
 
-def request(url: str, timeout: float) -> tuple[int | None, str]:
+def retry_delay(headers, attempt: int) -> float:
+    """Exponential backoff with jitter, honouring Retry-After when a host sends one."""
+    retry_after = (headers.get("Retry-After") if headers is not None else None) or ""
+    if retry_after.strip().isdigit():
+        return min(float(retry_after.strip()), MAX_BACKOFF)
+    return min(2**attempt + random.uniform(0, 0.5), MAX_BACKOFF)
+
+
+def request(url: str, timeout: float, attempts: int = RETRY_ATTEMPTS) -> tuple[int | None, str]:
+    """Status of one link. Overloaded hosts (429 and 5xx) are retried with backoff instead of failing fast."""
     last = "no attempt"
-    for attempt in range(3):
+    last_status: int | None = None
+    for attempt in range(attempts):
+        delay = retry_delay(None, attempt)
         try:
             req = urllib.request.Request(url, method="GET", headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
             with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -137,13 +153,16 @@ def request(url: str, timeout: float) -> tuple[int | None, str]:
                 return response.status, response.geturl()
         except urllib.error.HTTPError as error:
             last = f"HTTP {error.code}"
+            last_status = error.code
             if error.code not in RETRY_STATUS:
                 return error.code, url
+            delay = retry_delay(error.headers, attempt)
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             last = f"{type(error).__name__}: {getattr(error, 'reason', error)}"
-        if attempt < 2:
-            time.sleep(2**attempt)
-    return None, last
+            last_status = None
+        if attempt < attempts - 1:
+            time.sleep(delay)
+    return last_status, last
 
 
 def check_svg(path: Path) -> list[str]:
@@ -173,6 +192,7 @@ def main() -> int:
     arguments = parser.parse_args()
 
     problems: list[str] = []
+    unverified: list[str] = []
     external: dict[str, str] = {}
     local_count = 0
     anchors_checked = 0
@@ -224,8 +244,21 @@ def main() -> int:
                 url = results[future]
                 status, detail = future.result()
                 checked += 1
-                if status is None or not 200 <= status < 400:
+                if status is None:
                     problems.append(f"{external[url]}: {url} -> {detail}")
+                elif not 200 <= status < 400:
+                    entry = f"{external[url]}: {url} -> {detail}"
+                    # A throttled or overloaded host is not evidence of a broken link.
+                    (unverified if status in TRANSIENT_STATUS else problems).append(entry)
+
+    if unverified:
+        print(
+            f"Profile check could not verify {len(unverified)} external link(s) after "
+            f"{RETRY_ATTEMPTS} attempts; these are not reported as broken:",
+            file=sys.stderr,
+        )
+        for entry in unverified:
+            print(f"  {entry}", file=sys.stderr)
 
     if problems:
         print("Profile check failed:", file=sys.stderr)
@@ -239,6 +272,7 @@ def main() -> int:
     print(
         f"Profile check passed: {len(DOCUMENTS)} documents, {local_count} local references, "
         f"{anchors_checked} anchors, {len(svgs)} diagrams, {checked} external links"
+        + (f" ({len(unverified)} unverified)" if unverified else "")
         + (" (network skipped)" if arguments.offline else "")
     )
     print("GitHub rendering, redirects after the first response and link rot after the run are outside this check.")
