@@ -45,7 +45,7 @@ jobs:
     uses: ./.github/workflows/validate.yml
     permissions:
       contents: read
-      actions: read
+      actions: write
   check-1:
     needs: ["scope"]
     uses: ./.github/workflows/codeql.yml
