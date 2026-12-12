@@ -1,50 +1,95 @@
-# Community repository validation
+# CI and release operations — open-ott-play/.github
 
-This repository publishes an organization profile and stores CI automation. It
-has no application package, release channel, deployment job or device runtime.
-The policy in [`.release-policy.json`](../.release-policy.json) is
-`validation-only`; the local release client rejects application release requests.
+The source of truth is `.release-policy.json`. `quality-gate.yml` runs the callable
+validation workflows and produces the required **CI gate** status on every PR
+and merge-queue commit. Superseded PR runs are cancelled. Without an explicit
+`change_scope` policy, every change keeps full CI and normal release preparation.
+Documentation-only skipping requires that explicit opt-in. When enabled, the
+Change scope job checks the complete Git diff first; the gate accepts only proven
+documentation skips. Missing, failed or unexpectedly skipped workflows fail the
+gate. Unknown files, incomplete history, code, workflows and lockfile changes run
+full validation.
+
+The required ordinary **CI gate** uses `always()` so its existing result checks
+still run after cancellation. [GitHub accepts skipped required checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#handling-skipped-but-required-checks),
+so using `!cancelled()` on this aggregate could allow an unfinished validator to
+be hidden behind a skipped gate. Failed, cancelled, missing or unauthorized
+skipped dependencies must produce a failing aggregate. A cancelled run whose
+validators already all succeeded retains that valid result. Superseded runs can
+therefore retain a short queued aggregate; do not trade this protection for
+faster queue cleanup. Keep the separate release publication and signing guards
+unchanged: cancellation must still stop those operations.
+
+The optional `change_scope` policy provides exact `documentation_paths`, exact
+`required_paths` for documentation used as a build input, and
+`always_validate_workflows` for independently required checks. Documentation paths
+cannot exempt source, tests, fixtures, build configuration or dependencies.
+Documentation-only PRs may skip expensive validation after explicit opt-in.
+Main-branch release pushes, manual dispatch and scheduled runs keep full
+preparation and qualification. A newer automatic run supersedes unfinished
+candidates, so it must remain eligible to replace them and run the required
+security checks. Release-note files parsed by contracts remain required inputs.
+The configured nightly policy is unchanged.
+
+## Live release execution
+
+Release steps pass the official `job.check_run_id` context as
+`RELEASE_EXECUTION_CHECK_RUN_ID`. If aggregate run metadata is delayed, the
+publisher first checks the exact attempt, then may match this identifier to the
+unique attempt job's exact GitHub `check_run_url`. The job must still be executing
+on the current runner with a current-attempt executing step. Display names and
+matrix labels do not identify the job. The shared five-minute deadline and all
+prerequisite gates remain required; terminal or conflicting metadata fails.
+Older workflows and hosts without this context keep the strict aggregate-status
+path. Adopt both the reviewed generated workflow and publisher together.
+Ambiguous-create confirmation uses a fresh bounded job read, never a saved status.
+Completed historical RCs still require successful terminal validation.
 
 ## Local checks
 
-Install Python 3.12, Node.js, Bash and actionlint 1.7.12. Use an isolated Python
-environment and the committed hash lock:
+Use Python 3.11+ for the CLI and the project toolchains documented in `scripts/ci.sh`.
+The scripts fail on missing dependencies and do not publish anything during checks.
 
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install --require-hashes --only-binary=:all: -r .github/requirements-validation.txt
+```bash
 python3 scripts/release.py check
-python3 scripts/release.py doctor
+python3 scripts/release.py status
 ```
 
-The checker parses Python, JSON and YAML, checks shell and JavaScript syntax,
-and runs actionlint. YAML tags are parsed without constructing custom objects
-or resolving includes. Failures report paths and line numbers rather than
-source configuration values. These are syntax and automation checks, not tests
-of application or hardware behavior. The `doctor` command reports the local
-validation-only policy and does not require a release environment.
+Callable validation workflows:
+- `.github/workflows/validate.yml`
+- `.github/workflows/codeql.yml`
+- `.github/workflows/dependency-review.yml`
 
-## Hosted checks
+## Nightly validation and deployment
 
-[`quality-gate.yml`](../.github/workflows/quality-gate.yml) runs for pull requests,
-merge-queue entries, main pushes, scheduled validation and manual requests. It
-calls three workflows:
+This repository uses validation-only policy: PR/merge queue checks and staggered
+nightly validation. It does not publish synthetic application beta/RC releases.
+Infrastructure deployments remain manual and use the checks and explicit source
+approval declared by their deployment workflow. Terraform validation uses backend-disabled
+copies; a green syntax/validate job is not a reviewed plan or a deployment.
 
-- `validate.yml`: hash-locked YAML parser, checksum-verified actionlint and the
-  same local checks;
-- `codeql.yml`: separate Python and GitHub Actions analysis, invoked through the
-  quality gate so ordinary pull requests do not launch duplicate scans;
-- `dependency-review.yml`: checks dependency changes on pull requests.
+## Project limits and rollout requirements
 
-The final **CI gate** requires every called validation job to succeed. The
-separate workflow-validation job also validates automation changes. Scorecard
-reports supply-chain findings in GitHub Security; its reports are evidence,
-not a separate product certification. Review reported findings and retain the
-existing review requirements when changing these workflows.
+- Community/static site syntax validation; this is not an application release pipeline.
 
-The local release client is vendored from `victron-venus/venus-os-ci-toolkit`.
-Its general client tests run in that toolkit. Keep repository-specific policy
-and validation changes reviewed together; do not add artificial beta/RC tags
-for this community profile. See [CONTRIBUTING.md](../CONTRIBUTING.md) and
-[SECURITY.md](../SECURITY.md) for contribution and vulnerability reporting.
+For public repositories, merge and verify the workflows before enabling the
+additive Terraform **CI gate** ruleset. Where release/deployment workflows use
+environments, configure reviewers and default-branch-only policies. The governance
+repositories contain `release-standards.tf` and opt-in examples for public
+repositories only. Do not extend these requirements to private repositories by
+buying a plan or to workflows that have not landed.
+
+Existing review/security rules remain in force. Physical hardware, real
+credentials/streams and production access are not implied by unit tests or builds.
+
+The release engine/client are vendored from `victron-venus/venus-os-ci-toolkit`.
+They are excluded from consumer-specific formatting/type policy. Application
+release workflows run the mandatory Release tooling contracts job; validation-only
+projects receive the local client, whose contracts run in the toolkit. Update the toolkit source, then run
+`python3 scripts/install_release.py /path/to/consumer` from the toolkit checkout;
+add `--check` to detect drift without writing files. The installer is not vendored
+into consumer repositories.
+
+References: [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule),
+[protected environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments),
+[artifact provenance](https://docs.github.com/en/rest/actions/artifacts).
