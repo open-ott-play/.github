@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "source": "venus-os-ci-toolkit/scripts/install_release.py",
-  "revision": "6c521c07826fb8e6ab5a9cb8045f793e79d17e1c",
+  "revision": "909a3f8a0d3100af95171835ea9c3a45df2c4d86",
   "channel": "stable",
   "files": {
     ".githooks/commit-msg": "be8170622f15f3fac8f63f93bfb11ba07e69e7499dd8e55dcff05aec9c0828c7",
     ".githooks/pre-commit": "852425b33e1a0120164090d5d7f8abd5679ed066dcd1e3ced7c0a38b7b915dac",
-    ".github/workflows/quality-gate.yml": "840c47c38c4acdd9562408d39f09e8b31e773eb6381d3fda3f2a612cbb808c5f",
+    ".github/workflows/quality-gate.yml": "7285f9f72e0f606c22fed62a4cd0776a39dfe5f2d619eb84eb2c2a159d365137",
     ".gitignore": "6b6aec4e5d301f489f71f86200e096870512d901e3fccbdbd9cd1e1b1852737c",
     ".sonarcloud.properties": "368ed16e8008618e9e09bd1f709ee3a797b61029d536dfe41e016aa6a85132a2",
-    "docs/release-workflow.md": "6f6d17a82aea131653ef2a9060cb035a65b41bf307fe69dbb6b4567eb89ce5ba",
+    "docs/release-workflow.md": "fa0aa0528192586b2088085b5e7a1ca8b13c9da1405c0b8ca250aadb00e642b7",
     "scripts/actionlint_compat.py": "f6dfd402d63eaaee7c22ec2050724edab1b0705b421e7171b8678e57d7f54110",
     "scripts/agent-config-paths.txt": "c1872a95f672f1e1313664fc74beda33e5d59cfd5682b1eb8eaabe3df31fae82",
     "scripts/attribution-allowlist.txt": "84827f5236b352df692cc2e8793ea4625e5e5ad42cfb3b09abd03e06afa98669",
