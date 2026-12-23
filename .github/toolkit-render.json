@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "source": "venus-os-ci-toolkit/scripts/install_release.py",
-  "revision": "6c521c07826fb8e6ab5a9cb8045f793e79d17e1c",
+  "revision": "d0c37d907329cc53302471c778a37fd451941919",
   "channel": "stable",
   "files": {
     ".githooks/commit-msg": "be8170622f15f3fac8f63f93bfb11ba07e69e7499dd8e55dcff05aec9c0828c7",
     ".githooks/pre-commit": "852425b33e1a0120164090d5d7f8abd5679ed066dcd1e3ced7c0a38b7b915dac",
-    ".github/workflows/quality-gate.yml": "840c47c38c4acdd9562408d39f09e8b31e773eb6381d3fda3f2a612cbb808c5f",
+    ".github/workflows/quality-gate.yml": "7544f5d6d063c98b1769cf582f9dc88aa44799ff021987d78c63b6e51d08c8dd",
     ".gitignore": "6b6aec4e5d301f489f71f86200e096870512d901e3fccbdbd9cd1e1b1852737c",
     ".sonarcloud.properties": "368ed16e8008618e9e09bd1f709ee3a797b61029d536dfe41e016aa6a85132a2",
     "docs/release-workflow.md": "6f6d17a82aea131653ef2a9060cb035a65b41bf307fe69dbb6b4567eb89ce5ba",
